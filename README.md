@@ -60,13 +60,12 @@ explains how the three fit together.
 
 ### Conversation context
 
-Each browser session gets a random session ID, stored in Flask's signed
-session cookie. On the server, the app keeps one chatbot instance per session
-ID in memory (up to 500 sessions; the oldest is dropped after that). That
-instance remembers the last intent, how many times in a row the bot did not
-understand, and, for intents that ask a clarifying question, which question
-is open. So a short reply like "yes" or "the first one" is read as an answer
-to that question instead of a new message.
+Every browser session gets a random ID in Flask's signed cookie, and the
+server keeps one chatbot object per ID in memory (up to 500, then the oldest
+one is dropped). The object remembers the last intent, how many times in a
+row it didn't understand, and whether it just asked a follow-up question. That
+way a short reply like "yes" or "the first one" is treated as an answer, not
+as a new message.
 
 Each user has their own instance, so conversations do not affect each other.
 Because the state lives in the memory of one process, it is lost on restart
@@ -132,20 +131,17 @@ recognised directly because "hi" is an exact pattern.
 
 ### Optional semantic layer
 
-There is also an optional semantic matcher in `semantic_matcher.py`. It uses
-the multilingual sentence-transformers model
-`paraphrase-multilingual-MiniLM-L12-v2` and compares the message with every
-intent pattern by cosine similarity. It is off by default and only runs when
-`SEMANTIC_MATCHING=1` is set and the packages in `requirements-semantic.txt`
-are installed. If loading fails, the bot falls back to rule-based matching.
+Later I added an optional semantic matcher (`semantic_matcher.py`). It uses
+the multilingual model `paraphrase-multilingual-MiniLM-L12-v2` and compares
+the message with each pattern by cosine similarity. It's off by default. You
+turn it on with `SEMANTIC_MATCHING=1` after installing
+`requirements-semantic.txt`, and if the model can't load, the bot just goes
+back to the normal matching.
 
-When it is on, it is only used if there is no exact phrase match. If both
-matchers pick the same intent, the higher score is kept. If they disagree,
-the semantic result wins only when its score is higher. The same 0.78
-threshold applies.
-
-It is not part of the default Render deployment, because sentence-transformers
-pulls in PyTorch, which is too heavy for the free instance.
+It only runs when there is no exact phrase match. If it agrees with the rule
+based result, the higher score is kept; if not, it wins only with a higher
+score. The 0.78 threshold still applies. I don't use it on Render because
+sentence-transformers needs PyTorch, and that is too heavy for the free plan.
 
 ## Challenges and solutions
 
