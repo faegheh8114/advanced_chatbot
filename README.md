@@ -1,12 +1,21 @@
 # Advanced Chatbot
-A light bilingual chatbot built with Flask.
-This project is a rule-based conversational chatbot with a custom intent matching system. It can understand different ways of asking  the same question,handelhandle small typing mistakes, and keep a short conversation context for each user session. 
-The goal of this project was to understand how chatbot systems work internally by building the matching logic instead of relying on external chatbot.
 
-## Live Demo
-Try it here: https://advanced-chatbot-16cy.onrender.com 
-The first request can take around 30 seconds since the free render instance needs to wake up after being idle.
+A small bilingual chatbot built with Flask.
 
+It is a rule-based chatbot with its own intent matching, plus an optional
+semantic matching layer. It can recognise
+different ways of asking the same question, handle small typing mistakes,
+and keep a short conversation context for each user session.
+
+I built it to understand how a chatbot works inside, so I wrote the matching
+logic myself instead of using an existing chatbot service.
+
+## Live demo
+
+Try it here: https://advanced-chatbot-16cy.onrender.com
+
+The first request can take around 30 seconds, because the free Render
+instance has to wake up after being idle.
 
 ## Screenshots
 
@@ -14,16 +23,20 @@ The first request can take around 30 seconds since the free render instance need
 
 ![Chat interface](screenshots/screen1.png)
 
-### Example conversation:
+### Example conversation
 
 ![Example conversation](screenshots/screen2.png)
 
-### Intent matching example:
+### Intent matching example
 
 ![Intent matching example](screenshots/screen3.png)
 
-## Project Overview
-The chatbot receives the text, then comparecompares it with the intents that were introduced before, and chooses the closest one. The first step was simple matching , but it was not enough because users would ask different types of questions for the same thing. 
+## Project overview
+
+The chatbot takes the user's text, compares it with the intents defined in
+advance, and picks the closest one. My first version used simple matching,
+but that was not enough, because people ask for the same thing in different
+ways.
 
 For example:
 
@@ -31,91 +44,180 @@ For example:
 "What is the price?"
 "How much does it cost?"
 ```
- 
-Both questions should lead to the same intent. 
-To handelhandle this, I improved the matching system by combining multiple techniques such as substring matching, token overlap, and fuzzy similarity.
+
+Both questions should lead to the same intent. To handle this, I changed the
+matching to combine substring matching, token overlap, and fuzzy similarity.
 
 ## Features
-### Custom Intent Matching
-The chatbot uses a custom matching system written in Python.
-I mixed three ways: exact match , token overlap,and fuzzy matching with difflib. The main reason was typos. Many people would ask different types of questions but mean one thing. How these three methods work together is explained in the "How the Matching Works" section below.
 
-### Conversation Context
-The application keeps a small amount of conversation state using Flask sessions.
-Flask’s default session mechanism storestores signed session data on the client saidclient, rather than maintaining a server-side session store.For this project I only store a small amount of non-sensitive conversation context, so that was acceptable. If the application needed sensitive data, larger conversation histories, or more complex multi-instance state management, I would move the state to a server-side store such as reids.
-Each user has a separate session, so conversations do not interfere with each other.
+### Custom intent matching
+
+The matching is written in Python. It combines three methods: exact
+(substring) match, token overlap, and fuzzy matching with difflib. The main
+reason for mixing them was typos, and the fact that people word the same
+question in many different ways. The "How the matching works" section below
+explains how the three fit together.
+
+### Conversation context
+
+Each browser session gets a random session ID, stored in Flask's signed
+session cookie. On the server, the app keeps one chatbot instance per session
+ID in memory (up to 500 sessions; the oldest is dropped after that). That
+instance remembers the last intent, how many times in a row the bot did not
+understand, and, for intents that ask a clarifying question, which question
+is open. So a short reply like "yes" or "the first one" is read as an answer
+to that question instead of a new message.
+
+Each user has their own instance, so conversations do not affect each other.
+Because the state lives in the memory of one process, it is lost on restart
+and is not shared between workers. If the app needed that, I would move the
+state to a store such as Redis.
 
 ### Bilingual support
-The chatbot supportsupports both English and Persian messages and responds in the same language.
-I used a lightweight Unicode-based language detection approach rather than an external language- detection library . The chatbot checks whether the input contains characters from the Arabic-script  Unicode range , which  is  sufficient for distinguishing Persian from English in this project. Then , after identifying the intent , it selected the corresponding Persian or English responses. I chose this approach because the project only needed to distinguish between two supported languages, so using a full language-detection model would have added unnecessary complexity.
 
-### Web Chat Interface
-The project includes a simple chat interface with massage bubbles, avatars, timestamps , and a typing indicator, so it feels responsive rather than just displaying a sequence of messages.
+The chatbot accepts English and Persian messages and answers in the same
+language.
 
-The main challenge was coordinating the message bubbles, timestamps, avatars and typing indicator with Java Script request/ response flow. I kept theinterface relatively simple because  the main focus of the project was the chatbot and intent-matching system , not fronted design. I refined the UI until the interaction felt clear and natural, while keeping the fronted separate from the matching. 
+I used a simple Unicode check instead of a language detection library. The
+chatbot looks at whether the input contains characters from the
+Arabic-script Unicode range, which is enough to tell Persian from English in
+this project. After it finds the intent, it picks the Persian or English
+response. A full language detection model would have been more than the
+project needed, since it only has to tell two languages apart.
 
-## How the Matching works
+### Web chat interface
 
-I do not use a weighted average of the three methods. They work as a decision hierarchy. 
-First, I check for a phrase-level substring match. If a known pattern appears as a complete phrase in the user's message +, I treat it as a high-confidence match with a score of 1.0. If threre is no substring match, I calculate both token-overlap and fuzzy-similarity score and use the stronger of the two. The final score then has to pass a confidence threshold of 0.78 before the intent is accepted.
+The project has a simple chat page with message bubbles, avatars,
+timestamps, and a typing indicator.
 
-I chose this approach because the three methods measure different things. A substring match is strong evidence of an exact phrase, while token overlap and fuzzy similarity are more useful for reordered words and small spelling differences.
+The hardest part here was getting the bubbles, timestamps, avatars and
+typing indicator to line up with the JavaScript request and response flow. I
+kept the interface fairly simple, because the focus of the project was the
+chatbot and the intent matching, not frontend design. The frontend is kept
+separate from the matching code.
 
-If two intentions get similar scores, I use deterministic tie-breaking rules instead of choosing randomly. The chatbot first compares the matching score , and when the scores are equal, it uses the matched pattern length and then the intent tag to make the result deterministic. This means the same input produces the same result every time.
+## How the matching works
 
-The  0.78 threshold was chosen empirically rather than from a specific mathematical formula. I used it as a confidence cutoff and then evaluated the classifier on a labeled test set. I also added regression tests for cases where lower-confidence matching could produce false positives.
+The three rule-based methods are not combined as a weighted average. They are
+checked in order.
 
-A simple example is the input “ helo” instead of “ hello”. Substring matching would not find the exact pattern because one character is missing. Fuzzy matching can still recognize the high character-level similarity and classify it as a greeting . On the other hand, substring matching is stronger when the user includes the exact phrase inside a longer message . For instance, "hi there, quick question for you"  can be recognized directly because “ hi “ is an exact pattern.
+First, I look for a phrase-level substring match. If a known pattern appears
+as a complete phrase in the user's message, I treat it as a high-confidence
+match with a score of 1.0. If there is no substring match, I calculate both a
+token-overlap score and a fuzzy-similarity score and use the higher of the
+two. That score has to pass a confidence threshold of 0.78 before the intent
+is accepted.
 
+I did it this way because the three methods measure different things. A
+substring match is strong evidence that the exact phrase is there, while
+token overlap and fuzzy similarity are more useful for reordered words and
+small spelling differences.
 
-## Challenges and Solutions 
+If two intents get similar scores, the result is decided by fixed
+tie-breaking rules, not at random. The chatbot compares the scores first.
+When they are equal, it uses the length of the matched pattern and then the
+intent tag. So the same input always gives the same result.
 
-### False Matches with Short or Common Words 
+I picked the 0.78 threshold by testing, not from a formula. I used it as a
+confidence cutoff and then evaluated the classifier on a labelled test set. I
+also added regression tests for cases where lower-confidence matching could
+produce false positives.
 
-Once I added fuzzy matching, I noticed something odd: very short input like “hi” , “ok”or “no” ( add similarly short persian words) sometimes matched the wrong intent. Because of substring overlap and character-level similarity, short words picked up an unrealistically high score against patternpatterns they had almost nothing to do with.
-I fixed this by making the score stricter for short input, so fuzzy similarity alone could no longer be enough to select an intent on its own.
+A simple example is typing "helo" instead of "hello". Substring matching
+does not find the pattern because one letter is missing, but fuzzy matching
+still sees that the two are very similar and classifies it as a greeting.
+Substring matching is better when the user includes the exact phrase inside
+a longer message. For instance, "hi there, quick question for you" is
+recognised directly because "hi" is an exact pattern.
+
+### Optional semantic layer
+
+There is also an optional semantic matcher in `semantic_matcher.py`. It uses
+the multilingual sentence-transformers model
+`paraphrase-multilingual-MiniLM-L12-v2` and compares the message with every
+intent pattern by cosine similarity. It is off by default and only runs when
+`SEMANTIC_MATCHING=1` is set and the packages in `requirements-semantic.txt`
+are installed. If loading fails, the bot falls back to rule-based matching.
+
+When it is on, it is only used if there is no exact phrase match. If both
+matchers pick the same intent, the higher score is kept. If they disagree,
+the semantic result wins only when its score is higher. The same 0.78
+threshold applies.
+
+It is not part of the default Render deployment, because sentence-transformers
+pulls in PyTorch, which is too heavy for the free instance.
+
+## Challenges and solutions
+
+### False matches with short or common words
+
+After I added fuzzy matching, very short inputs like "hi", "ok" or "no"
+sometimes matched the wrong intent. Because of substring overlap and
+character-level similarity, short words got unrealistically high scores
+against patterns they had almost nothing to do with.
+
+I fixed this by making the scoring stricter for short input, so fuzzy
+similarity on its own is no longer enough to select an intent.
 
 ### Getting deployment right
 
-The app ran fine locally , but getting it ready for production took some adjusting. I had to go through the flask setup, requirements; expected . Most of this was reading through configs carefully rather than one single bug. After a few rounds of fixing things, it deployed and ran correctly.
-Most of the debugging along the way came from reading error message and testing things durectly in the code, with the occasional search when  a flask or deployment error needed more context.
+The app ran fine locally, but getting it ready for production took some
+work. I had to go through the Flask setup and the requirements. Most of it
+was reading configuration carefully rather than fixing one single bug, and
+after a few rounds of fixes it deployed and ran correctly.
 
-### Managing user sessions 
-A chatbot should keep each user's conversation separate . Flask sessions were added to store short-term context and prevent different users from affecting each other's conversation.
+Most of the debugging came from reading error messages and testing things
+directly in the code, with the occasional search when a Flask or deployment
+error needed more context.
 
+### Managing user sessions
 
-## Evaluation 
-The chatbot was evaluated using the project’s evaluation script.
- Result:
+A chatbot has to keep each user's conversation separate. I added Flask
+sessions to store short-term context and stop users from affecting each
+other's conversations.
+
+## Evaluation
+
+The chatbot was evaluated with `evaluate.py` on a labelled test set of 79
+queries (`data/intent_test.json`), 13 of which are out of scope and should
+not match any intent. These results are for the default rule-based matching,
+without the semantic layer:
 
 | Metric | Score |
-|--------|-------| 
+|--------|-------|
 | Accuracy | 92.4% |
- | Macro Precision | 97.4% | 
+| Macro Precision | 97.4% |
 | Macro Recall | 92.3% |
- | Macro F1 | 94.2% | 
+| Macro F1 | 94.2% |
 
+## Tech stack
 
-
-## Tech Stack
-
- | Area | Technology |
- |------|------------| 
+| Area | Technology |
+|------|------------|
 | Backend | Python, Flask |
- | Frontend | HTML, CSS, JavaScript |
+| Frontend | HTML, CSS, JavaScript |
 | Matching Logic | difflib and custom scoring |
- | Data | JSON-based intents |
- | Testing | pytest |
- | Deployment | Render | 
+| Data | JSON-based intents |
+| Testing | pytest |
+| Deployment | Render |
 
-## Project Structure
+## Project structure
+
 ```text
 advanced_chatbot/
 │
-├── app.py
-├── chatbot.py
-├── evaluate.py
-├── intents.json
+├── app.py                    Flask app and per-session chatbot instances
+├── chatbot.py                Normalization, rule-based matching, conversation state
+├── semantic_matcher.py       Optional sentence-embedding matcher
+├── evaluate.py               Accuracy, precision, recall, F1 and confusion matrix
+├── intents.json              Intents, patterns and responses (English and Persian)
+├── Procfile                  gunicorn start command for Render
+├── requirements.txt          Packages needed to run the app
+├── requirements-dev.txt      Adds pytest
+├── requirements-semantic.txt Adds sentence-transformers
+│
+├── data/
+│   └── intent_test.json      Labelled test queries for evaluate.py
 │
 ├── templates/
 │   └── index.html
@@ -125,9 +227,13 @@ advanced_chatbot/
 │   └── script.js
 │
 └── tests/
-    └── test_chatbot.py
+    ├── conftest.py
+    ├── test_app.py
+    ├── test_classification.py
+    ├── test_conversation.py
+    ├── test_intents_config.py
+    └── test_normalization.py
 ```
-
 
 ## Installation
 
@@ -144,21 +250,27 @@ Create a virtual environment:
 python -m venv venv
 ```
 
-Activate the environment.
+Activate it.
 
-**Windows:**
+On Windows:
 
 ```bash
 venv\Scripts\activate
 ```
 
-Install dependencies:
+On macOS or Linux:
+
+```bash
+source venv/bin/activate
+```
+
+Install the dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Run the application:
+Run the app:
 
 ```bash
 python app.py
@@ -170,41 +282,91 @@ Then open:
 http://127.0.0.1:5000
 ```
 
-## Running Tests
-
-Run the test suite with:
+To try the optional semantic layer:
 
 ```bash
+pip install -r requirements-semantic.txt
+SEMANTIC_MATCHING=1 python app.py
+```
+
+## Running tests
+
+Install the test dependency and run the suite:
+
+```bash
+pip install -r requirements-dev.txt
 pytest
 ```
 
- ## future Improvement
-Possible improvement for future version:
-First, I would try to develop the matching so it is clear and understandable when it’s texting to users.
-A good next step would be to improve the intent database and add a proper semantic matching layer using sentence embeddings. This would help the chatbot handle more complex paraphrases that rule-based matching may miss.
-I would also move the conversation state from the current in-memory store to something like redis if wantedif I wanted to deploy it with multiple workers ir keepor keep conversation persistent.
-So i wouldI would not replace the whole system with an LLM right away. I would start by  making the parts of the current architecture that are causing problems more reliable and able to handle more work.
+To run the evaluation:
+
+```bash
+python evaluate.py
+```
+
+## Future improvements
+
+First, I would make the matching easier to follow, so it is clear why the
+bot gives a particular answer.
+
+After that, I would grow the intent data and measure the semantic layer on
+the same test set, to see whether it actually helps with
+paraphrases that rule-based matching misses, and turn it on in deployment if
+it does.
+
+I would also move the conversation state from the current in-memory store to
+something like Redis if I wanted to run it with multiple workers or keep
+conversations after a restart.
+
+I would not replace the whole system with an LLM right away. I would start
+by making the parts of the current design that cause problems more reliable
+and able to handle more traffic.
 
 ## What I learned
 
- The hardest part of this project was the intent-matching logic itself. I started out assuming simple text comparison would be enough, but quickly realized how much people vary their phrasing compared to what is actually stored in the intents file. I rewrote the matching logic several times trying to balance two things that pull in opposite directions : catching different phrasing of the same question, without opening the door to wrong matches.
-Managing session state was its own smaller challenge. Keeping each user’s conversation isolated took more care than I expected going in.
+The hardest part of this project was the intent matching itself. I started
+out thinking simple text comparison would be enough, and quickly saw how
+differently people phrase things compared to what is stored in the intents
+file. I rewrote the matching several times, trying to balance two things
+that pull in opposite directions: catching different wordings of the same
+question without letting in wrong matches.
 
-If i started over, i would plane the project structure a bit more before writing code:
-Add tests earlier instead of after the fact
- Keep the matching logic separate from response generation from the start, structure the intent data more deliberately.
- Even so , going through it this way is exactly what taught me how a chatbot actually works under the hood, and why some approaches that sound reasonable break down in practice.
+Managing session state was a smaller challenge of its own. Keeping each
+user's conversation separate took more care than I expected.
+
+If I started over, I would plan the project structure a bit more before
+writing code:
+
+- Add tests earlier instead of after the fact.
+- Keep the matching logic separate from response generation from the start.
+- Structure the intent data more carefully.
+
+Still, doing it this way is how I learned how a chatbot works inside, and
+why some approaches that sound reasonable fail in practice.
 
 ## Why I built this
- I built this project because I wanted to understand what happens behind a chatbot instead of only using existing chatbot APIs.
-Building the intent matching system myself helped me understand the challenges behind language processing, especially how small changes in words can completely change the result.
-This project started as a simple rule-based chatbot, but gradually became a deeper exploration of matching strategies, testing and improving reliability.
+
+I wanted to understand what happens behind a chatbot instead of only using
+existing chatbot APIs. Building the intent matching myself showed me how
+hard language processing is, especially how a small change in wording can
+change the result completely.
+
+It started as a simple rule-based chatbot, and over time I spent more of it
+on matching strategies, testing, and making the results reliable.
 
 ## Limitations
-There are some things that this does not cover
-This chatbot  is designed to follow rules. It does not come up with new answers like large language models do . Instead  it chooses responses based on predefined intentions and the matching logic used in the project.
-For this version , I chose not to use an LLM or external API because the main goal was to understand and build the intent-matching process myself. Using  embedding -based semantic matching would be a good next step for dealing with more complex paraphrases. This would let us keep the current rule-based layer for matches that are easy to predict and test.
 
-## License 
+This chatbot follows rules. It does not generate new answers the way large
+language models do. It picks responses from predefined intents, based on the
+matching logic described above.
 
-This project is open source and available for learning and portfolio purposes.
+For this version I chose not to use an LLM or an external API, because the
+point was to understand and build the intent matching myself. The semantic
+layer is meant for more complex paraphrases, but it is optional, and the
+evaluation numbers above are for the rule-based matching only. The rule-based
+layer stays in place for matches that are easy to predict and test.
+
+## License
+
+This project is open source and available for learning and portfolio
+purposes.
