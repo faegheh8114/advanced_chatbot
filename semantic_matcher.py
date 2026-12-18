@@ -31,7 +31,7 @@ class SemanticMatcher:
                 self._tags.append(intent["tag"])
                 patterns.append(pattern)
 
-       # Precompute pattern embeddings once; they are reused for each request.
+        # Precompute pattern embeddings once; they are reused for each request.
         self._pattern_embeddings = (
             self._model.encode(patterns, convert_to_tensor=True) if patterns else None
         )

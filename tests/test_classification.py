@@ -60,7 +60,7 @@ def test_low_confidence_returns_no_intent(bot):
 
 
 class _FakeSemanticMatcher:
-   """Simple stand-in for the semantic matcher used in tests."""
+    """Simple stand-in for the semantic matcher used in tests."""
 
     def __init__(self, intent, score):
         self._intent = intent
@@ -76,7 +76,7 @@ def test_semantic_layer_used_when_rules_are_weak(intents):
         intents=intents,
         semantic_matcher=_FakeSemanticMatcher(pricing_intent, 0.9),
     )
-   # Rule-based matching should be too weak for this paraphrase.
+    # Rule-based matching should be too weak for this paraphrase.
     tag, confidence = bot.classify("what would it set me back to sign up")
     assert tag == "pricing"
     assert confidence == 0.9
@@ -87,7 +87,7 @@ def test_semantic_layer_ignored_when_rules_already_confident(intents):
     pricing_intent = next(i for i in intents if i["tag"] == "pricing")
     bot = Chatbot(
         intents=intents,
-       # A confident rule-based match should take priority.
+        # A confident rule-based match should take priority.
         semantic_matcher=_FakeSemanticMatcher(pricing_intent, 0.95),
     )
     tag, confidence = bot.classify("hello")
@@ -117,28 +117,28 @@ def test_short_fragment_help_does_not_match_any_intent(bot):
 
 @pytest.mark.parametrize("word", ["yes", "no"])
 def test_other_short_common_words_do_not_match_any_intent(bot, word):
- # Short generic words should not match an intent by accident.
+    # Short generic words should not match an intent by accident.
     tag, confidence = bot.classify(word)
     assert tag is None
     assert confidence < bot.confidence_threshold
 
 
 def test_short_input_can_still_match_when_it_is_a_real_pattern(bot):
-  # Short input should still match when it is a complete pattern.
+    # Short input should still match when it is a complete pattern.
     tag, confidence = bot.classify("hi")
     assert tag == "greeting"
     assert confidence == 1.0
 
 
 def test_short_pattern_typo_tolerance_is_preserved(bot):
-  # Fuzzy matching should still handle short patterns such as "bye".
+    # Fuzzy matching should still handle short patterns such as "bye".
     tag, confidence = bot.classify("byee")
     assert tag == "goodbye"
     assert confidence >= bot.confidence_threshold
 
 
 def test_tie_breaking_does_not_depend_on_intents_json_order():
-   # Identical matches should be resolved deterministically by tag.
+    # Identical matches should be resolved deterministically by tag.
     tied_intents = [
         {
             "tag": "zzz_topic",

@@ -115,7 +115,7 @@ Hybrid rule-based and semantic intent-matching chatbot.
         confidence_threshold=INTENT_CONFIDENCE_THRESHOLD,
         semantic_matcher=_UNSET,
     ):
-       # Reuse preloaded intents when provided.
+        # Reuse preloaded intents when provided.
         self.intents = intents if intents is not None else load_intents(intents_file)
         self._intents_by_tag = {intent["tag"]: intent for intent in self.intents}
         self.confidence_threshold = confidence_threshold
@@ -151,13 +151,13 @@ Hybrid rule-based and semantic intent-matching chatbot.
 
     @staticmethod
     def _contains_as_phrase(needle, haystack):
-       """Check whether a pattern appears as a complete phrase."""
+        """Check whether a pattern appears as a complete phrase."""
         if not needle:
             return False
         return re.search(rf"(?:^|\s){re.escape(needle)}(?:\s|$)", haystack) is not None
 
     def _rule_based_score(self, user_input_clean, user_tokens, pattern_clean):
-       """Score a message against one pattern using phrase, token, and fuzzy matching."""
+        """Score a message against one pattern using phrase, token, and fuzzy matching."""
         if not pattern_clean:
             return 0.0
         if self._contains_as_phrase(pattern_clean, user_input_clean):
@@ -171,7 +171,7 @@ Hybrid rule-based and semantic intent-matching chatbot.
 
     @staticmethod
     def _is_better_candidate(candidate, current_best):
-       """Compare candidates with deterministic tie-breaking."""
+        """Compare candidates with deterministic tie-breaking."""
         score, pattern_len, tag = candidate
         best_score, best_len, best_tag = current_best
         if score != best_score:
@@ -198,14 +198,14 @@ Hybrid rule-based and semantic intent-matching chatbot.
         return best_intent, best_candidate[0]
 
     def _best_match(self, user_input_clean):
-       """Return the best matching intent and its confidence."""
+        """Return the best matching intent and its confidence."""
         if not user_input_clean:
             return None, 0.0
 
         user_tokens = set(user_input_clean.split())
         best_intent, confidence = self._best_rule_match(user_input_clean, user_tokens)
 
-       # Exact phrase matches do not need semantic scoring.
+        # Exact phrase matches do not need semantic scoring.
         if confidence >= SUBSTRING_MATCH_CONFIDENCE or self.semantic_matcher is None:
             return best_intent, confidence
 
@@ -214,7 +214,7 @@ Hybrid rule-based and semantic intent-matching chatbot.
             return best_intent, confidence
 
         if best_intent is not None and semantic_intent["tag"] == best_intent["tag"]:
-           # Both matchers agree; keep the stronger score.
+            # Both matchers agree; keep the stronger score.
             confidence = max(confidence, semantic_score)
         elif semantic_score > confidence:
             # Prefer the semantic result when it has the stronger score.
@@ -223,7 +223,7 @@ Hybrid rule-based and semantic intent-matching chatbot.
         return best_intent, confidence
 
     def classify(self, user_input):
-       """Classify input without changing conversation state."""
+        """Classify input without changing conversation state."""
         if not isinstance(user_input, str) or not user_input.strip():
             return None, 0.0
         user_input_clean = self.clean_input(user_input[:MAX_MESSAGE_LENGTH])
@@ -240,7 +240,7 @@ Hybrid rule-based and semantic intent-matching chatbot.
         is_fa = self._is_persian(user_input)
         user_input_clean = self.clean_input(user_input)
 
-      # Resolve short follow-ups using the pending intent context.
+        # Resolve short follow-ups using the pending intent context.
         if self.pending_context and user_input_clean in _CONTEXT_REFERENCE_PHRASES:
             intent = self._intents_by_tag.get(self.pending_context)
             self.pending_context = None
